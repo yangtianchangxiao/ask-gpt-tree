@@ -1,0 +1,208 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>AskTree Stress Harness</title>
+    <style>
+      body { font-family: sans-serif; margin: 32px; max-width: 860px; }
+      article { min-height: 180px; margin-bottom: 28px; padding: 18px; border: 1px solid #ddd; }
+      button { display: block; margin-bottom: 8px; }
+      .line-clamp-3 { margin: 0; }
+    </style>
+    <script>
+      window.alert = (message) => { window.__lastAlert = message; };
+      window.__openedUrls = [];
+      window.open = (url) => {
+        window.__openedUrls.push(url);
+        return null;
+      };
+    </script>
+  </head>
+  <body>
+    <main id="chat"></main>
+    <script>
+      const TOTAL = 24;
+      const chat = document.getElementById("chat");
+
+      function addMessage(role, id, text, options = {}) {
+        const article = document.createElement("article");
+        article.id = id;
+        article.setAttribute("data-message-author-role", role);
+        article.setAttribute("data-testid", options.testId || `conversation-turn-${chat.children.length}`);
+        if (options.messageId) article.setAttribute("data-message-id", options.messageId);
+        if (options.selectedText) {
+          const source = document.createElement("button");
+          source.type = "button";
+          const preview = document.createElement("p");
+          preview.className = "line-clamp-3";
+          preview.textContent = options.selectedText;
+          source.appendChild(preview);
+          article.appendChild(source);
+        }
+        const body = document.createElement("div");
+        body.textContent = text;
+        article.appendChild(body);
+        chat.appendChild(article);
+        return article;
+      }
+
+      addMessage(
+        "assistant",
+        "stress-source",
+        "Opening source paragraph with stress-anchor-start for the first imported question.",
+        { messageId: "assistant-stress-source-0001" }
+      );
+
+      for (let index = 0; index < TOTAL; index += 1) {
+        const selectedText = index === 0 ? "stress-anchor-start" : `stress-anchor-${index - 1}`;
+        const hasStableId = index !== 5;
+        addMessage(
+          "user",
+          `stress-user-${index}`,
+          `Stress question ${String(index).padStart(2, "0")}?`,
+          {
+            selectedText,
+            messageId: hasStableId ? `user-stress-${String(index).padStart(2, "0")}-stable-id` : ""
+          }
+        );
+        addMessage(
+          "assistant",
+          `stress-answer-${index}`,
+          `Repeated lead sentence. Answer ${index} contains stress-anchor-${index} and keeps the same first sentence as every other answer.`,
+          {
+            messageId: hasStableId ? `assistant-stress-${String(index).padStart(2, "0")}-stable-id` : ""
+          }
+        );
+      }
+
+      addMessage(
+        "assistant",
+        "duplicate-source",
+        "Ambiguous source carries duplicate-anchor for two identical imported asks."
+      );
+      addMessage(
+        "user",
+        "duplicate-user-a",
+        "Repeated duplicate question?",
+        { selectedText: "duplicate-anchor" }
+      );
+      addMessage(
+        "assistant",
+        "duplicate-answer-a",
+        "Duplicate identical answer."
+      );
+      addMessage(
+        "user",
+        "duplicate-user-b",
+        "Repeated duplicate question?",
+        { selectedText: "duplicate-anchor" }
+      );
+      addMessage(
+        "assistant",
+        "duplicate-answer-b",
+        "Duplicate identical answer."
+      );
+
+      const spacer = document.createElement("div");
+      spacer.style.height = "900px";
+      chat.appendChild(spacer);
+    </script>
+    <script src="../src/contentScript.js"></script>
+    <script>
+      const result = { steps: [] };
+      function assert(name, condition) {
+        result.steps.push({ name, ok: Boolean(condition) });
+        if (!condition) result.failed = true;
+      }
+
+      function wait(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      async function waitFor(predicate, timeout = 5000) {
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+          if (predicate()) return true;
+          await wait(100);
+        }
+        return false;
+      }
+
+      function nodeByText(text) {
+        return [...document.querySelectorAll(".asktree-node")].find((node) => node.textContent.includes(text));
+      }
+
+      function activeText() {
+        return document.querySelector(".asktree-node.is-active")?.textContent || "";
+      }
+
+      function storageTree() {
+        const keys = [];
+        for (let index = 0; index < localStorage.length; index += 1) keys.push(localStorage.key(index));
+        const key = keys.find((item) => item && item.startsWith("asktree:"));
+        return key ? JSON.parse(localStorage.getItem(key)) : null;
+      }
+
+      async function userScrollTo(id) {
+        window.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+        document.getElementById(id).scrollIntoView({ block: "center" });
+        window.dispatchEvent(new Event("scroll"));
+        await wait(260);
+      }
+
+      async function run() {
+        await waitFor(() => document.querySelectorAll(".asktree-node").length === TOTAL + 2);
+
+        assert("stress import creates all nodes including identical asks", document.querySelectorAll(".asktree-node").length === TOTAL + 2);
+        assert("root stress question is depth 0", (nodeByText("Stress question 00?")?.getAttribute("style") || "").includes("--depth:0"));
+        assert("first follow-up is depth 1", (nodeByText("Stress question 01?")?.getAttribute("style") || "").includes("--depth:1"));
+        assert("last follow-up keeps the chain relationship", (nodeByText("Stress question 23?")?.getAttribute("style") || "").includes("--depth:23"));
+        assert("duplicate asks are not collapsed", [...document.querySelectorAll(".asktree-node")].filter((node) => node.textContent.includes("Repeated duplicate question?")).length === 2);
+
+        const tree = storageTree();
+        const storedKeys = tree ? Object.values(tree.nodes).flatMap((node) => [
+          node.userMessageKey,
+          node.sourceMessageKey,
+          node.answerMessageKey
+        ]).join("\n") : "";
+        assert("position-only ChatGPT turn ids are not stored as stable keys", !storedKeys.includes("data-testid:conversation-turn-"));
+
+        for (let index = TOTAL - 1; index >= 0; index -= 1) {
+          await userScrollTo(`stress-answer-${index}`);
+          assert(`scrolling upward from answer ${index} selects its owning question`, activeText().includes(`Stress question ${String(index).padStart(2, "0")}?`));
+        }
+
+        const beforeAmbiguousScroll = activeText();
+        await userScrollTo("duplicate-answer-a");
+        assert("ambiguous duplicate content does not jump to an arbitrary node", activeText() === beforeAmbiguousScroll);
+
+        const outlineBeforeClicks = document.querySelector(".asktree-list").textContent;
+        [...document.querySelectorAll(".asktree-node")].forEach((node) => node.click());
+        await wait(600);
+        assert("repeated clicking keeps node count stable", document.querySelectorAll(".asktree-node").length === TOTAL + 2);
+        assert("repeated clicking keeps outline order stable", document.querySelector(".asktree-list").textContent === outlineBeforeClicks);
+
+        document.querySelector('[data-action="import"]').click();
+        await wait(200);
+        assert("rebuild clears and recreates all loaded nodes", window.__lastAlert.includes(`Rebuilt ${TOTAL + 2} Ask node`));
+        assert("rebuild keeps the long chain relationship", (nodeByText("Stress question 23?")?.getAttribute("style") || "").includes("--depth:23"));
+
+        window.__lastAlert = "";
+        document.getElementById("stress-user-12").remove();
+        await wait(1200);
+        nodeByText("Stress question 12?").click();
+        await wait(100);
+        assert("stale stable nodes do not jump to fallback messages", window.__lastAlert.includes("no longer loaded"));
+
+        result.failed = result.steps.some((step) => !step.ok);
+        document.body.setAttribute("data-asktree-stress-test", result.failed ? "failed" : "passed");
+        const pre = document.createElement("pre");
+        pre.id = "asktree-stress-result";
+        pre.textContent = JSON.stringify(result, null, 2);
+        document.body.appendChild(pre);
+      }
+
+      run();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,264 @@
+#asktree-root {
+  position: fixed;
+  top: 72px;
+  right: 12px;
+  bottom: 18px;
+  width: 380px;
+  z-index: 2147483000;
+  color: #172026;
+  font: 13px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+#asktree-root * {
+  box-sizing: border-box;
+}
+
+.asktree-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(120px, 1fr) minmax(220px, 42%);
+  overflow: hidden;
+  border: 1px solid rgba(23, 32, 38, 0.14);
+  border-radius: 8px;
+  background: #fbfaf7;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+}
+
+.asktree-header {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+  border-bottom: 1px solid rgba(23, 32, 38, 0.12);
+  background: #ffffff;
+}
+
+.asktree-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.asktree-subtitle {
+  color: #667176;
+  font-size: 11px;
+}
+
+.asktree-toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid rgba(23, 32, 38, 0.1);
+}
+
+.asktree-search,
+.asktree-detail textarea,
+.asktree-question,
+.asktree-followup-input {
+  width: 100%;
+  border: 1px solid rgba(23, 32, 38, 0.18);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #172026;
+  font: inherit;
+  outline: none;
+}
+
+.asktree-search {
+  height: 32px;
+  padding: 0 10px;
+}
+
+.asktree-body,
+.asktree-detail {
+  overflow: auto;
+}
+
+.asktree-body {
+  padding: 8px 0;
+}
+
+.asktree-empty,
+.asktree-placeholder {
+  margin: 14px;
+  color: #6d767a;
+}
+
+.asktree-node {
+  margin: 2px 8px;
+  padding: 8px 8px 8px calc(8px + var(--indent-depth) * 18px);
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.asktree-node:hover {
+  background: #eef4f2;
+}
+
+.asktree-node.is-active {
+  border-left-color: #0f766e;
+  background: #e3f2ef;
+}
+
+.asktree-node-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.asktree-node-meta {
+  margin-top: 2px;
+  color: #687377;
+  font-size: 11px;
+}
+
+.asktree-detail {
+  padding: 12px;
+  border-top: 1px solid rgba(23, 32, 38, 0.12);
+  background: #ffffff;
+}
+
+.asktree-detail-section {
+  margin-bottom: 12px;
+}
+
+.asktree-label {
+  margin-bottom: 5px;
+  color: #4e5a60;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.asktree-detail-question,
+.asktree-followup-input {
+  min-height: 58px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.asktree-quote,
+.asktree-answer {
+  max-height: 150px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid rgba(23, 32, 38, 0.12);
+  border-radius: 6px;
+  background: #f6f4ef;
+  white-space: pre-wrap;
+}
+
+.asktree-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+#asktree-root button,
+#asktree-float button {
+  min-height: 30px;
+  border: 1px solid rgba(23, 32, 38, 0.16);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #172026;
+  cursor: pointer;
+  font: inherit;
+}
+
+#asktree-root button:hover,
+#asktree-float button:hover {
+  background: #edf7f5;
+}
+
+.asktree-icon {
+  width: 30px;
+  padding: 0;
+}
+
+.asktree-small {
+  padding: 0 10px;
+}
+
+.asktree-wide {
+  width: 100%;
+  margin-top: 8px;
+}
+
+#asktree-root.is-collapsed {
+  width: 42px;
+}
+
+#asktree-root.is-collapsed .asktree-shell {
+  grid-template-rows: auto;
+}
+
+#asktree-root.is-collapsed .asktree-toolbar,
+#asktree-root.is-collapsed .asktree-body,
+#asktree-root.is-collapsed .asktree-detail,
+#asktree-root.is-collapsed .asktree-title,
+#asktree-root.is-collapsed .asktree-subtitle,
+#asktree-root.is-collapsed [data-action="export"] {
+  display: none;
+}
+
+#asktree-float {
+  position: absolute;
+  display: none;
+  z-index: 2147483001;
+  width: 300px;
+  font: 13px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+#asktree-float.is-visible {
+  display: block;
+}
+
+.asktree-float-button {
+  padding: 0 12px;
+  background: #0f766e !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+}
+
+.asktree-popover {
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid rgba(23, 32, 38, 0.16);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+}
+
+.asktree-popover-label {
+  margin-bottom: 6px;
+  font-weight: 700;
+  color: #172026;
+}
+
+.asktree-question {
+  min-height: 72px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.asktree-popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.asktree-target-highlight {
+  outline: 3px solid rgba(15, 118, 110, 0.78) !important;
+  outline-offset: 6px !important;
+  border-radius: 12px !important;
+  transition: outline-color 0.2s ease;
+}
+
+.asktree-actions-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

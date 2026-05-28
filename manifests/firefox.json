@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "AskTree for ChatGPT",
+  "version": "0.1.0",
+  "description": "Turn selected ChatGPT text into a trackable learning question tree.",
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
+      "js": ["src/contentScript.js"],
+      "css": ["src/styles.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "asktree-chatgpt@local.dev",
+      "strict_min_version": "109.0"
+    }
+  }
+}

@@ -1,0 +1,161 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>AskTree Harness</title>
+    <style>
+      body { font-family: sans-serif; margin: 40px; max-width: 760px; }
+      article { min-height: 140px; margin-bottom: 24px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <article data-message-author-role="assistant">
+        <p id="target">Self-attention uses Query, Key, and Value vectors to compare tokens and aggregate information.</p>
+      </article>
+      <textarea id="composer"></textarea>
+      <button type="submit" id="send">Send</button>
+      <article data-message-author-role="assistant" id="latest">
+        <p>Q, K, and V are learned projections of the token representation.</p>
+      </article>
+      <article data-message-author-role="user" id="root-user">
+        <div><div>What does scaled dot-product attention do?</div></div>
+      </article>
+      <article data-message-author-role="assistant" id="historic-source">
+        <p>Attention scores often divide by the square root of the key dimension before applying softmax.</p>
+      </article>
+      <article data-message-author-role="user" id="historic-user">
+        <button type="button"><p class="line-clamp-3">divide by the square root of the key dimension</p></button>
+        <div><div>Why is this scaling needed?</div></div>
+      </article>
+      <article data-message-author-role="assistant" id="historic-answer">
+        <p>The scaling keeps dot products from growing too large before softmax.</p>
+      </article>
+      <article data-message-author-role="user" id="historic-user-2">
+        <button type="button"><p class="line-clamp-3">divide by the square root of the key dimension</p></button>
+        <div><div>Is this related to softmax saturation?</div></div>
+      </article>
+      <article data-message-author-role="assistant" id="historic-answer-2">
+        <p>Yes. Scaling reduces extreme logits, which helps softmax avoid becoming too peaked too early.</p>
+      </article>
+      <article data-message-author-role="user" id="historic-user-3">
+        <button type="button"><p class="line-clamp-3">softmax</p></button>
+        <div><div>What is softmax doing here?</div></div>
+      </article>
+      <article data-message-author-role="assistant" id="historic-answer-3">
+        <p>Softmax converts the attention scores into normalized weights.</p>
+      </article>
+      <div style="height: 900px"></div>
+    </main>
+    <script src="../src/contentScript.js"></script>
+    <script>
+      window.alert = (message) => { window.__lastAlert = message; };
+      const openedUrls = [];
+      window.open = (url) => {
+        openedUrls.push(url);
+        return null;
+      };
+      const result = { steps: [] };
+      function assert(name, condition) {
+        result.steps.push({ name, ok: Boolean(condition) });
+        if (!condition) result.failed = true;
+      }
+
+      async function run() {
+        await new Promise((resolve) => setTimeout(resolve, 1400));
+
+        assert("auto-import creates a question chain", document.querySelectorAll(".asktree-node").length === 4);
+        assert("root question imported", document.querySelector(".asktree-list").textContent.includes("What does scaled dot-product attention do?"));
+        assert("first historic selection imported", document.querySelector(".asktree-list").textContent.includes("Why is this scaling needed?"));
+        assert("second historic selection imported", document.querySelector(".asktree-list").textContent.includes("Is this related to softmax saturation?"));
+        assert("third historic selection imported", document.querySelector(".asktree-list").textContent.includes("What is softmax doing here?"));
+        assert("root question keeps direct source children", [...document.querySelectorAll(".asktree-node-meta")].some((el) => el.textContent.includes("answered") && el.textContent.includes("2 child")));
+        assert("question from a child answer is nested", ([...document.querySelectorAll(".asktree-node")].find((el) => el.textContent.includes("What is softmax doing here?"))?.getAttribute("style") || "").includes("--depth:2"));
+        assert("question-chain wording shown", document.querySelector(".asktree-list").textContent.includes("追问："));
+
+        document.querySelector("#root-user div div").textContent = "What exactly does scaled dot-product attention calculate?";
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        assert("editing a user message does not create a duplicate node", document.querySelectorAll(".asktree-node").length === 4);
+        assert("editing a user message waits for rebuild", !document.querySelector(".asktree-list").textContent.includes("What exactly does scaled dot-product attention ca"));
+
+        assert("preview action is available", Boolean(document.querySelector('[data-action="preview"]')));
+        document.querySelector('[data-action="preview"]').click();
+        assert("preview opens a generated review page", openedUrls.length === 1 && openedUrls[0].startsWith("blob:"));
+        const previewHtml = await fetch(openedUrls[0]).then((response) => response.text());
+        assert("preview contains review workspace", previewHtml.includes("Question Map") && previewHtml.includes("Review Mode"));
+        const iframe = document.createElement("iframe");
+        iframe.srcdoc = previewHtml;
+        document.body.appendChild(iframe);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert("preview graph renders nodes", Boolean(iframe.contentDocument.querySelector(".graph-node")));
+        assert("preview focus card renders selection", iframe.contentDocument.getElementById("focus-card").textContent.includes("What does scaled dot-product attention do?"));
+
+        const importedQuestion = [...document.querySelectorAll(".asktree-node")].find((el) => el.textContent.includes("Why is this scaling needed?"));
+        importedQuestion.click();
+        assert("clicking imported node highlights original message", document.getElementById("historic-user").classList.contains("asktree-target-highlight"));
+        document.getElementById("historic-source").scrollIntoView({ block: "center" });
+        window.dispatchEvent(new Event("scroll"));
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        assert("programmatic click scroll does not steal tree selection", document.querySelector(".asktree-node.is-active").textContent.includes("Why is this scaling needed?"));
+
+        window.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+        document.getElementById("historic-source").scrollIntoView({ block: "center" });
+        window.dispatchEvent(new Event("scroll"));
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        assert("scrolling an answer syncs to the owning question", document.querySelector(".asktree-node.is-active").textContent.includes("What does scaled dot-product attention do?"));
+
+        document.getElementById("historic-user-2").scrollIntoView({ block: "center" });
+        window.dispatchEvent(new Event("scroll"));
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        assert("scrolling page syncs tree selection", document.querySelector(".asktree-node.is-active").textContent.includes("Is this related to softmax saturation?"));
+
+        document.querySelector('[data-action="import"]').click();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert("refresh force-rebuilds even without new messages", window.__lastAlert.includes("Rebuilt 4 Ask node"));
+        assert("refresh rebuild keeps node count", document.querySelectorAll(".asktree-node").length === 4);
+        assert("refresh rebuild restores tree relationships", [...document.querySelectorAll(".asktree-node-meta")].some((el) => el.textContent.includes("answered") && el.textContent.includes("2 child")));
+        assert("refresh rebuild restores nested child", ([...document.querySelectorAll(".asktree-node")].find((el) => el.textContent.includes("What is softmax doing here?"))?.getAttribute("style") || "").includes("--depth:2"));
+        assert("refresh rebuild updates edited message", document.querySelector(".asktree-list").textContent.includes("What exactly does scaled dot-product attention ca"));
+
+        const outlineBeforeClicks = document.querySelector(".asktree-list").textContent;
+        [...document.querySelectorAll(".asktree-node")].forEach((node) => node.click());
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        assert("clicking nodes does not rewrite tree order", document.querySelector(".asktree-list").textContent === outlineBeforeClicks);
+
+        const originalSetItem = Storage.prototype.setItem;
+        let threwQuota = false;
+        Storage.prototype.setItem = function(key, value) {
+          if (!threwQuota && String(key).startsWith("asktree:")) {
+            threwQuota = true;
+            throw new DOMException("simulated quota", "QuotaExceededError");
+          }
+          return originalSetItem.call(this, key, value);
+        };
+        document.querySelector('[data-action="import"]').click();
+        Storage.prototype.setItem = originalSetItem;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert("quota errors do not break rebuild", threwQuota && window.__lastAlert.includes("Rebuilt 4 Ask node"));
+        assert("sidebar survives quota fallback", Boolean(document.getElementById("asktree-root")));
+
+        ["root-user", "historic-source", "historic-user", "historic-answer"].forEach((id) => {
+          document.getElementById(id).remove();
+        });
+        await new Promise((resolve) => setTimeout(resolve, 1300));
+        assert("auto-import from a partial DOM does not duplicate nodes", document.querySelectorAll(".asktree-node").length === 4);
+        assert("auto-import from a partial DOM preserves tree relationships", [...document.querySelectorAll(".asktree-node-meta")].some((el) => el.textContent.includes("answered") && el.textContent.includes("2 child")));
+        [...document.querySelectorAll(".asktree-node")].find((el) => el.textContent.includes("Why is this scaling needed?")).click();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert("stale nodes do not jump to fallback messages", window.__lastAlert.includes("no longer loaded"));
+
+        result.failed = result.steps.some((step) => !step.ok);
+        document.body.setAttribute("data-asktree-test", result.failed ? "failed" : "passed");
+        const pre = document.createElement("pre");
+        pre.id = "asktree-test-result";
+        pre.textContent = JSON.stringify(result, null, 2);
+        document.body.appendChild(pre);
+      }
+
+      run();
+    </script>
+  </body>
+</html>
